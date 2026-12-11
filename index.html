@@ -1,0 +1,576 @@
+﻿
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Animal Hunt</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101a19;color:white;font-family:Arial}
+header{background:#163e2c;padding:20px;text-align:center;font-size:28px;font-weight:bold}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;background:#20372d;padding:12px}
+button{padding:11px 17px;border:0;border-radius:7px;background:#e9b844;color:#172016;font-weight:bold;cursor:pointer}
+button:hover{background:#ffe17b}
+button:disabled{background:#666;color:white;cursor:not-allowed}
+select{margin-left:5px;padding:8px;border:0;border-radius:6px;background:#e9b844;color:#172016;font-weight:bold}
+.page{display:none;padding:18px;max-width:1150px;margin:auto}
+.page.show{display:block}
+.stats{display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap;background:#294535;padding:14px;border-radius:10px}
+#stage{height:390px;position:relative;overflow:hidden;border:5px solid #77502d;border-radius:10px;margin-top:15px;background:linear-gradient(#83cce3 0%,#b8d990 55%,#397d38 56%,#174423 100%)}
+.sun{position:absolute;right:40px;top:20px;font-size:50px}
+.tree{position:absolute;bottom:65px;font-size:65px}
+.player{position:absolute;bottom:35px;left:45%;font-size:76px;line-height:1;z-index:5;filter:drop-shadow(0 2px 2px #173b22)}
+.player-gun{position:absolute;left:48px;top:32px;font-size:34px;transform:rotate(-18deg);transform-origin:20% 50%;}
+.animal{position:absolute;bottom:48px;font-size:48px;cursor:pointer;z-index:6;user-select:none;transition:transform .12s}
+.shot-effect{position:absolute;font-size:28px;z-index:8;pointer-events:none;animation:shotFlash .32s ease-out forwards}
+.bullet{position:absolute;width:12px;height:5px;background:#ffe45c;border:1px solid #fff6a0;border-radius:5px;z-index:10;pointer-events:none;box-shadow:0 0 8px #ffb300;transition:left .2s linear,top .2s linear}
+.muzzle-flash{position:absolute;font-size:20px;z-index:9;pointer-events:none;animation:shotFlash .2s ease-out forwards}
+@keyframes shotFlash{0%{transform:scale(.4);opacity:0}35%{transform:scale(1.25);opacity:1}100%{transform:scale(.7) translateX(18px);opacity:0}}
+.caught{transform:scale(1.35);opacity:0;transition:all .25s ease-out}
+#message{text-align:center;color:#ffdf77;min-height:30px;margin:12px;font-size:18px}
+.shopTabs{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.item{background:#223a30;border:1px solid #526e5b;border-radius:10px;padding:14px;text-align:center}
+.item .emoji{font-size:42px}
+.item h3{font-size:16px;min-height:35px}
+.item p{margin:8px}
+.Common{color:#ddd}.Uncommon{color:#62df8c}
+.Rare{color:#51baff}.Epic{color:#b58aff}
+.Legendary{color:#ffbd46}.Mythic{color:#ff66c8}
+.Ultra{color:#ff655d}.Secret{color:#fff36a}
+.preview{background:#294535;padding:20px;text-align:center;border-radius:12px;margin-bottom:15px}
+.preview .character{font-size:75px}
+.avatar-look{position:relative;display:inline-block;line-height:1;isolation:isolate}
+.avatar-look:before{content:"";position:absolute;z-index:-1;width:1em;height:1em;left:50%;top:50%;transform:translate(-50%,-45%);border-radius:50%;background:var(--skin-color,#9bcf91);opacity:.72}
+.avatar-skin{display:inline-block}
+.avatar-hat,.avatar-clothes{position:absolute;z-index:2;font-size:.42em;line-height:1;padding:.12em;border:2px solid #fff;border-radius:9px;box-shadow:0 2px 5px #0008}
+.avatar-hat{top:-.24em;left:50%;transform:translateX(-50%);background:var(--hat-color,#d44)}
+.avatar-clothes{left:50%;bottom:.04em;transform:translateX(-50%);background:var(--clothes-color,#4b8bd2)}
+.preview .avatar-look{font-size:75px}
+.player .avatar-look{font-size:76px}
+.small{font-size:13px;color:#b9c8bd}
+</style>
+</head>
+<body>
+
+<header>🌲 ANIMAL HUNT 🐯</header>
+
+<nav>
+<button onclick="page('game',this)" class="active">🎮 Play</button>
+<button onclick="page('shop',this)">🛒 Shop</button>
+<button onclick="page('inventory',this)">🎒 Inventory</button>
+<button onclick="page('character',this)">🧍 Character</button>
+</nav>
+
+<section id="game" class="page show">
+<h2>🌳 Animal Hunting Ground</h2>
+<div class="stats">
+<div>🪙 Coins: <b id="coins">1000</b></div>
+<div>⭐ Score: <b id="score">0</b></div>
+<div>🏅 Level: <b id="levelDisplay">1st Level</b></div>
+<div>⏱️ Time: <b id="time">10</b>s</div>
+<div>🏆 Best: <b id="best">0</b></div>
+</div>
+
+<div id="stage">
+<div class="sun">☀️</div>
+<div class="tree" style="left:5%">🌳</div>
+<div class="tree" style="left:75%">🌲</div>
+<div class="tree" style="left:90%">🌳</div>
+<div class="player" id="gamePlayer">🧍<span class="player-gun">🔫</span></div>
+</div>
+
+<div id="message">Press START to begin!</div>
+<center>
+<button onclick="startGame()">▶ START GAME</button>
+<button onclick="restartGame()">↻ RESTART</button>
+<button onclick="shootNearestAnimal()" id="shootButton">🔫 SHOOT (SPACE)</button>
+</center>
+<p>Press SPACE or click SHOOT to fire at the nearest animal. You can also click an animal directly. Animals get faster as the round continues!</p>
+</section>
+
+<section id="shop" class="page">
+<h2>🛒 Equipment Shop</h2>
+<div class="stats">
+<div>🪙 Coins: <b id="shopCoins">1000</b></div>
+<div>📦 Items: 110</div>
+</div>
+<div class="shopTabs">
+<button onclick="category='guns';renderShop()">🔫 Guns</button>
+<button onclick="category='skins';renderShop()">🧍 Skins</button>
+<button onclick="category='clothes';renderShop()">👕 Clothes</button>
+<button onclick="category='hats';renderShop()">🧢 Hats</button>
+</div>
+<div id="shopGrid" class="shopgrid"></div>
+</section>
+
+<section id="inventory" class="page">
+<h2>🎒 My Inventory</h2>
+<div id="inventoryGrid" class="shopgrid"></div>
+</section>
+
+<section id="character" class="page">
+<h2>🧍 Character Customization</h2>
+<div class="preview">
+<div class="character" id="characterPreview">🧍</div>
+<h3 id="characterName">Default Skin</h3>
+<p id="characterDetails">Default outfit | No hat</p>
+</div>
+<p>Select your skin, clothes and hats in the shop or inventory.</p>
+</section>
+
+<script>
+// ITEM DATA
+
+const guns=[
+["Pistol","Common",100],["Heavy Pistol","Common",250],
+["Mini Blaster","Common",400],["Revolver","Common",600],
+["Golden Pistol","Common",800],["Laser Pistol","Uncommon",1000],
+["Burst Blaster","Uncommon",1300],["Double Blaster","Uncommon",1600],
+["Plasma Pistol","Uncommon",2000],["Silver Revolver","Uncommon",2500],
+["Shotgun Blaster","Rare",3000],["Frost Blaster","Rare",3500],
+["Fire Blaster","Rare",4000],["Thunder Blaster","Rare",4500],
+["Crystal Blaster","Rare",5000],["Laser Rifle","Epic",6000],
+["Plasma Rifle","Epic",7000],["Dragon Blaster","Epic",8000],
+["Shadow Rifle","Epic",9000],["Golden Rifle","Epic",10000],
+["Galaxy Rifle","Legendary",12000],["Phoenix Blaster","Legendary",14000],
+["Titan Blaster","Legendary",16000],["Cosmic Rifle","Legendary",18000],
+["Diamond Blaster","Legendary",20000],["Meteor Cannon","Mythic",22000],
+["Solar Cannon","Mythic",24000],["Ice Dragon","Mythic",26000],
+["Thunder King","Mythic",28000],["Infinity Blaster","Mythic",30000],
+["Star Cannon","Mythic",32000],["Quantum Blaster","Mythic",34000],
+["Dark Matter Rifle","Mythic",36000],["Universe Cannon","Mythic",38000],
+["Galaxy Destroyer","Mythic",40000],["Eternal Blaster","Ultra",42000],
+["Dragon King","Ultra",44000],["Cosmic Destroyer","Ultra",46000],
+["Phoenix King","Ultra",48000],["God Blaster","Ultra",50000],
+["Rainbow Cannon","Ultra",55000],["Aurora Blaster","Ultra",60000],
+["Phantom Cannon","Ultra",65000],["Universe King","Ultra",70000],
+["Ultimate Blaster","Ultra",75000],["Infinity Dragon","Secret",80000],
+["Galaxy God","Secret",85000],["Eternal King","Secret",90000],
+["Ultimate Infinity","Secret",95000],["Animal Hunt Legend","Secret",100000]
+];
+
+const skins=[
+["Default Skin","Common",0],["Ninja","Common",500],
+["Soldier","Common",1000],["Cowboy","Common",1500],
+["Robot","Common",2000],["Zombie","Common",2500],
+["Shadow","Uncommon",3000],["Fire Warrior","Uncommon",3500],
+["Ice Warrior","Uncommon",4000],["Golden Warrior","Rare",5000],
+["Jungle Hunter","Rare",6000],["Desert Ranger","Rare",7000],
+["Cyber Hero","Epic",8000],["Samurai","Epic",9000],
+["Knight","Epic",10000],["Vampire","Legendary",12000],
+["Phantom","Legendary",14000],["Dragon Warrior","Legendary",16000],
+["Galaxy Hero","Mythic",18000],["Diamond Hero","Mythic",20000],
+["Royal King","Mythic",25000],["Ice King","Mythic",30000],
+["Phoenix Hero","Ultra",35000],["Cosmic Warrior","Ultra",40000],
+["Animal Hunt Legend","Secret",50000]
+];
+
+const clothes=[
+["Basic T-Shirt",100],["Blue Shirt",200],["Red Shirt",300],
+["Black Jacket",500],["Green Jacket",700],["Denim Jacket",900],
+["Sports Jersey",1000],["Camo Shirt",1200],["Leather Jacket",1500],
+["Hoodie",1800],["Ninja Suit",2000],["Military Outfit",2500],
+["Winter Coat",3000],["Fire Suit",3500],["Ice Suit",4000],
+["Golden Suit",5000],["Cyber Suit",6000],["Dragon Armor",8000],
+["Diamond Outfit",10000],["Legendary Outfit",15000]
+].map(x=>[x[0],"Common",x[1]]);
+
+const hats=[
+["Baseball Cap",100],["Red Cap",200],["Blue Cap",300],
+["Cowboy Hat",500],["Beanie",700],["Bucket Hat",900],
+["Police Cap",1000],["Army Helmet",1200],["Ninja Headband",1500],
+["Viking Helmet",2000],["Samurai Helmet",2500],["Golden Crown",4000],
+["Dragon Helmet",5000],["Diamond Crown",8000],["Legendary Crown",12000]
+].map(x=>[x[0],"Common",x[1]]);
+
+const data={guns,skins,clothes,hats};
+const icons={guns:"🔫",skins:"🧍",clothes:"👕",hats:"🧢"};
+
+let coins=Number(localStorage.getItem("ahCoins"));
+if(!Number.isFinite(coins))coins=1000;
+
+let owned=JSON.parse(localStorage.getItem("ahOwned")||'{"guns":["Pistol"],"skins":["Default Skin"],"clothes":[],"hats":[]}');
+let equipped=JSON.parse(localStorage.getItem("ahEquipped")||'{"guns":"Pistol","skins":"Default Skin","clothes":"","hats":""}');
+
+let category="guns";
+let score=0,time=10,running=false,timer,spawnTimer,gameElapsed=0,selectedLevel=1;
+let best=Number(localStorage.getItem("ahBest"))||0;
+
+function ordinal(number){
+const remainder100=number%100;
+if(remainder100>=11&&remainder100<=13)return number+"th";
+return number+({1:"st",2:"nd",3:"rd"}[number%10]||"th");
+}
+function updateLevelDisplay(){
+document.getElementById("levelDisplay").textContent=ordinal(selectedLevel)+" Level";
+}
+updateLevelDisplay();
+
+function save(){
+localStorage.setItem("ahCoins",coins);
+localStorage.setItem("ahOwned",JSON.stringify(owned));
+localStorage.setItem("ahEquipped",JSON.stringify(equipped));
+updateCoins();
+updateCharacter();
+}
+
+function updateCoins(){
+["coins","shopCoins"].forEach(id=>{
+document.getElementById(id).textContent=coins.toLocaleString("en-IN");
+});
+document.getElementById("best").textContent=best;
+}
+
+function page(id,btn){
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("show"));
+document.getElementById(id).classList.add("show");
+document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");
+if(id==="shop")renderShop();
+if(id==="inventory")renderInventory();
+if(id==="character")updateCharacter();
+}
+
+// SHOP
+
+function renderShop(){
+const grid=document.getElementById("shopGrid");
+grid.innerHTML="";
+data[category].forEach((item,index)=>{
+let [name,rarity,price]=item;
+let isOwned=owned[category].includes(name);
+let isEquipped=equipped[category]===name;
+
+let card=document.createElement("div");
+card.className="item";
+card.innerHTML=`
+<div class="emoji">${icons[category]}</div>
+<h3>${index+1}. ${name}</h3>
+<p class="${rarity}">${rarity}</p>
+<p>🪙 ${price.toLocaleString("en-IN")}</p>
+<button>${isEquipped?"EQUIPPED":isOwned?"EQUIP":price===0?"GET FREE":"BUY"}</button>
+`;
+
+card.querySelector("button").onclick=()=>{
+if(isOwned){
+equipped[category]=name;
+save();renderShop();return;
+}
+if(coins<price){
+alert("Not enough coins! Hunt more animals.");
+return;
+}
+coins-=price;
+owned[category].push(name);
+equipped[category]=name;
+save();
+renderShop();
+};
+grid.appendChild(card);
+});
+}
+
+// INVENTORY
+
+function renderInventory(){
+const grid=document.getElementById("inventoryGrid");
+grid.innerHTML="";
+Object.keys(data).forEach(cat=>{
+owned[cat].forEach(name=>{
+let card=document.createElement("div");
+card.className="item";
+card.innerHTML=`
+<div class="emoji">${icons[cat]}</div>
+<h3>${name}</h3>
+<p>${cat.toUpperCase()}</p>
+<button>${equipped[cat]===name?"EQUIPPED":"EQUIP"}</button>
+`;
+card.querySelector("button").onclick=()=>{
+equipped[cat]=name;
+save();renderInventory();
+};
+grid.appendChild(card);
+});
+});
+if(!grid.children.length)grid.innerHTML="<p>No items owned yet.</p>";
+}
+
+function updateCharacter(){
+let skin=equipped.skins||"Default Skin";
+let clothes=equipped.clothes||"Default Outfit";
+let hat=equipped.hats||"No Hat";
+let symbols={
+"Ninja":"🥷","Robot":"🤖","Zombie":"🧟",
+"Cowboy":"🤠","Vampire":"🧛","Knight":"🛡️",
+"Samurai":"🥷","Soldier":"🧍","Default Skin":"🧍",
+"Dragon Warrior":"🐉","Phantom":"👻","Shadow":"🥷",
+"Fire Warrior":"🧑‍🚒","Ice Warrior":"🥶","Golden Warrior":"🦸",
+"Jungle Hunter":"🧑‍🌾","Desert Ranger":"🤠","Cyber Hero":"🤖",
+"Galaxy Hero":"🧑‍🚀","Diamond Hero":"💎","Royal King":"🤴",
+"Ice King":"🥶","Phoenix Hero":"🦅","Cosmic Warrior":"🧑‍🚀",
+"Animal Hunt Legend":"🦸"
+};
+const skinColors=["#9bcf91","#27313f","#4777b7","#b77742","#687783","#79ad68","#55446f","#de7542","#8bdcf0","#e6bd37","#528d42","#d8a264","#5289d3","#c94b4b","#a7aeb5","#633d72","#51515f","#d56b34","#644ca4","#8dc9db","#b9972c","#6daee0","#dc6548","#5c73c4","#f0d34f"];
+const hatColors=["#4875d1","#d83b3b","#397bd9","#93602e","#687b8a","#dfaa34","#244d9a","#65717b","#b34747","#717d8b","#ded7c6","#e0ad32","#32824e","#b9d5e7","#f0d34f"];
+const clothesColors=["#d8d8d8","#3c85df","#df4848","#252a31","#39854d","#72624d","#e1b831","#52724b","#694a3c","#6a6d9e","#262f42","#59684c","#9fc7dc","#db512f","#62c7df","#d7ad27","#4c9fa7","#438047","#9bb9ca","#b98b35"];
+function hatIcon(name){
+if(!name||name==="No Hat")return "";
+if(name.includes("Cowboy"))return "🤠";
+if(name.includes("Helmet"))return name.includes("Dragon")?"🐉":"🪖";
+if(name.includes("Crown"))return "👑";
+if(name.includes("Headband"))return "🥷";
+if(name.includes("Beanie"))return "🧢";
+if(name.includes("Bucket"))return "👒";
+if(name.includes("Police"))return "👮";
+return "🧢";
+}
+function clothesIcon(name){
+if(!name||name==="Default Outfit")return "";
+if(name.includes("Armor"))return "🛡️";
+if(name.includes("Jacket")||name.includes("Coat"))return "🧥";
+if(name.includes("Suit")||name.includes("Outfit"))return "🥋";
+if(name.includes("Jersey"))return "🏅";
+if(name.includes("Camo")||name.includes("Military"))return "🎖️";
+if(name.includes("Hoodie"))return "🧥";
+return "👕";
+}
+const skinIndex=Math.max(0,skins.findIndex(item=>item[0]===skin));
+const hatIndex=Math.max(0,hats.findIndex(item=>item[0]===hat));
+const clothesIndex=Math.max(0,data.clothes.findIndex(item=>item[0]===clothes));
+const hatMark=hatIcon(hat),clothesMark=clothesIcon(clothes);
+const avatar=`<span class="avatar-look" style="--skin-color:${skinColors[skinIndex%skinColors.length]};--hat-color:${hatColors[hatIndex%hatColors.length]};--clothes-color:${clothesColors[clothesIndex%clothesColors.length]}"><span class="avatar-skin">${symbols[skin]||"🧍"}</span>${hatMark?`<span class="avatar-hat">${hatMark}</span>`:""}${clothesMark?`<span class="avatar-clothes">${clothesMark}</span>`:""}</span>`;
+document.getElementById("characterPreview").innerHTML=avatar;
+document.getElementById("characterName").textContent=skin;
+document.getElementById("characterDetails").textContent=
+clothes+" | "+hat+" | "+(equipped.guns||"No Gun");
+const gun=equipped.guns||"Pistol";
+document.getElementById("gamePlayer").innerHTML=avatar+'<span class="player-gun" title="'+gun+'">'+gunDesign(gun)+'</span>';
+}
+
+function gunDesign(name){
+const n=name.toLowerCase();
+if(n.includes("ice")||n.includes("frost"))return "❄️";
+if(n.includes("fire")||n.includes("phoenix")||n.includes("solar"))return "🔥";
+if(n.includes("thunder")||n.includes("lightning"))return "⚡";
+if(n.includes("cannon")||n.includes("meteor"))return "🚀";
+if(n.includes("dragon"))return "🐉";
+if(n.includes("shotgun")||n.includes("burst"))return "💥";
+if(n.includes("plasma")||n.includes("laser"))return "🔦";
+if(n.includes("rifle")||n.includes("blaster"))return "🎯";
+if(n.includes("galaxy")||n.includes("cosmic")||n.includes("universe"))return "🌀";
+return "🔫";
+}
+
+// ANIMAL GAME
+
+const animals=[
+["🐘",100],["🦁",80],["🐯",90],["🦌",40],
+["🐰",20],["🐻",60],["🦊",50],["🐒",30]
+];
+
+function hitAnimal(el,animal,movement){
+if(!running||!el.isConnected||el.dataset.hit==="yes")return;
+
+el.dataset.hit="yes";
+el.style.pointerEvents="none";
+
+fireBullet(el);
+clearInterval(movement);
+
+setTimeout(()=>{
+if(!el.isConnected)return;
+
+const hit=document.createElement("div");
+hit.className="shot-effect";
+hit.textContent="✨";
+hit.style.left=el.style.left;
+hit.style.top=(el.offsetTop-8)+"px";
+stage.appendChild(hit);
+
+el.classList.add("caught");
+
+score+=animal[1];
+coins+=animal[1];
+
+document.getElementById("score").textContent=score;
+document.getElementById("message").textContent=
+animal[0]+" Hit! +"+animal[1]+" coins!";
+
+save();
+
+setTimeout(()=>{
+el.remove();
+hit.remove();
+},300);
+
+},210);
+}
+
+function shootNearestAnimal(){
+if(!running)return;
+const candidates=[...document.querySelectorAll("#stage .animal")]
+.filter(el=>el.isConnected&&el.dataset.hit!=="yes");
+if(!candidates.length){
+document.getElementById("message").textContent="No animals in range!";
+return;
+}
+const player=document.getElementById("gamePlayer").getBoundingClientRect();
+const playerX=player.left+player.width/2;
+candidates.sort((a,b)=>{
+const aRect=a.getBoundingClientRect(),bRect=b.getBoundingClientRect();
+return Math.abs((aRect.left+aRect.width/2)-playerX)-Math.abs((bRect.left+bRect.width/2)-playerX);
+});
+candidates[0].click();
+}
+
+document.addEventListener("keydown",event=>{
+if(event.code!=="Space"||event.repeat)return;
+const active=document.activeElement;
+if(active&&["INPUT","TEXTAREA","SELECT"].includes(active.tagName))return;
+event.preventDefault();
+shootNearestAnimal();
+});
+
+function fireBullet(target){
+const stage=document.getElementById("stage");
+const player=document.getElementById("gamePlayer");
+const stageRect=stage.getBoundingClientRect();
+const playerRect=player.getBoundingClientRect();
+const targetRect=target.getBoundingClientRect();
+
+const startX=playerRect.left-stageRect.left+playerRect.width*0.78;
+const startY=playerRect.top-stageRect.top+playerRect.height*0.43;
+const endX=targetRect.left-stageRect.left+targetRect.width/2;
+const endY=targetRect.top-stageRect.top+targetRect.height/2;
+
+const bullet=document.createElement("div");
+bullet.className="bullet";
+bullet.style.left=startX+"px";
+bullet.style.top=startY+"px";
+stage.appendChild(bullet);
+
+const dx=endX-startX;
+const dy=endY-startY;
+const angle=Math.atan2(dy,dx)*180/Math.PI;
+bullet.style.transform=`rotate(${angle}deg)`;
+
+requestAnimationFrame(()=>{
+bullet.style.left=endX+"px";
+bullet.style.top=endY+"px";
+});
+
+const flash=document.createElement("div");
+flash.className="muzzle-flash";
+flash.textContent="✨";
+flash.style.left=(startX-8)+"px";
+flash.style.top=(startY-15)+"px";
+stage.appendChild(flash);
+
+setTimeout(()=>{
+bullet.remove();
+flash.remove();
+},230);
+}
+
+function createAnimal(){
+if(!running)return;
+
+let animal=animals[Math.floor(Math.random()*animals.length)];
+let el=document.createElement("div");
+el.className="animal";
+el.textContent=animal[0];
+
+let pos=-50;
+el.style.left=pos+"px";
+stage.appendChild(el);
+
+let speed=2.4+Math.random()*1.6+(gameElapsed*0.055)+Math.min(3,selectedLevel*0.05);
+
+let movement=setInterval(()=>{
+if(!running||!el.isConnected){
+clearInterval(movement);
+return;
+}
+
+pos+=speed;
+el.style.left=pos+"px";
+
+if(pos>stage.clientWidth){
+el.remove();
+clearInterval(movement);
+}
+},20);
+
+el.onclick=()=>hitAnimal(el,animal,movement);
+}
+
+function startGame(){
+if(running)return;
+
+score=0;
+time=10;
+gameElapsed=0;
+running=true;
+
+document.getElementById("score").textContent=0;
+document.getElementById("time").textContent=time;
+document.getElementById("message").textContent="Aim at the passing animals!";
+
+timer=setInterval(()=>{
+time--;
+gameElapsed++;
+document.getElementById("time").textContent=time;
+
+if(time<=0)endGame();
+},1000);
+
+spawnTimer=setInterval(createAnimal,Math.max(300,650-selectedLevel*5));
+}
+
+function endGame(){
+running=false;
+clearInterval(timer);
+clearInterval(spawnTimer);
+
+document.querySelectorAll(".animal").forEach(a=>a.remove());
+
+if(score>best){
+best=score;
+localStorage.setItem("ahBest",best);
+}
+
+if(selectedLevel<70)selectedLevel++;
+updateLevelDisplay();
+
+updateCoins();
+
+document.getElementById("message").textContent=
+"🏆 LEVEL COMPLETE! Next: "+ordinal(selectedLevel)+" Level | Score: "+score+" | Coins: "+coins;
+}
+
+function restartGame(){
+running=false;
+clearInterval(timer);
+clearInterval(spawnTimer);
+
+document.querySelectorAll(".animal").forEach(a=>a.remove());
+
+score=0;
+time=10;
+gameElapsed=0;
+
+document.getElementById("score").textContent=0;
+document.getElementById("time").textContent=time;
+document.getElementById("message").textContent="Press START to play!";
+}
+
+updateCoins();
+updateCharacter();
+renderShop();
+renderInventory();
+
+</script>
+</body>
+</html>
